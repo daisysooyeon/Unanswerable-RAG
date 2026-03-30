@@ -1,0 +1,14 @@
+datasets
+transformers
+accelerate
+sentence-transformers
+vllm
+openai
+anthropic
+google-genai
+python-dotenv
+pandas
+tqdm
+pydantic
+pyyaml
+bitsandbytes

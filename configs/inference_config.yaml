@@ -1,0 +1,20 @@
+# vLLM Configuration
+hf:
+  max_tokens: 256
+  temperature: 0.0
+
+vllm:
+  temperature: 0.0
+  max_tokens: 256
+  # 모델 파라미터를 여러 GPU에 분산시킬 때 사용합니다. (기본값: 1)
+  tensor_parallel_size: 1
+  # GPU VRAM이 부족하다면 gpu_memory_utilization을 0.8 혹은 0.9 정도로 낮추어 OOM을 방지할 수 있습니다.
+  gpu_memory_utilization: 0.9 
+  seed: 42
+  max_model_len: 4096
+  dtype: "half"
+
+# API Configuration (OpenAI, Anthropic, Gemini, DeepSeek)
+api:
+  temperature: 0.0
+  max_tokens: 256
