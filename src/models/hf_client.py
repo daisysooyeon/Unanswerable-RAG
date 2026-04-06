@@ -11,7 +11,7 @@ class HFClient(BaseInferenceClient):
         with open(config_path, "r") as f:
             config = yaml.safe_load(f).get("hf", {})
             
-        self.max_tokens = config.get("max_tokens", 256)
+        self.max_tokens = config.get("max_tokens", 512)
         self.temperature = config.get("temperature", 0.0)
         
         print(f"Loading HF model: {model_name} onto 2x GPUs via device_map='auto'...")
@@ -33,9 +33,14 @@ class HFClient(BaseInferenceClient):
         
         chat = [{"role": "user", "content": prompt}]
         try:
-            inputs = self.tokenizer.apply_chat_template(chat, tokenize=True, add_generation_prompt=True, return_tensors="pt").to(self.model.device)
-        except Exception:
-            inputs = self.tokenizer(prompt, return_tensors="pt").input_ids.to(self.model.device)
+            # enable_thinking=False: Qwen3 thinking mode 비활성화 → <think> 블록 미출력
+            inputs = self.tokenizer.apply_chat_template(chat, tokenize=True, add_generation_prompt=True, enable_thinking=False, return_tensors="pt").to(self.model.device)
+        except TypeError:
+            # enable_thinking 미지원 tokenizer (Qwen3 외 모델) 폴백
+            try:
+                inputs = self.tokenizer.apply_chat_template(chat, tokenize=True, add_generation_prompt=True, return_tensors="pt").to(self.model.device)
+            except Exception:
+                inputs = self.tokenizer(prompt, return_tensors="pt").input_ids.to(self.model.device)
             
         gen_kwargs = {
             "max_new_tokens": self.max_tokens,
@@ -64,9 +69,12 @@ class HFClient(BaseInferenceClient):
         for prompt in prompts:
             chat = [{"role": "user", "content": prompt}]
             try:
-                inputs = self.tokenizer.apply_chat_template(chat, tokenize=True, add_generation_prompt=True, return_tensors="pt")
-            except Exception:
-                inputs = self.tokenizer(prompt, return_tensors="pt").input_ids
+                inputs = self.tokenizer.apply_chat_template(chat, tokenize=True, add_generation_prompt=True, enable_thinking=False, return_tensors="pt")
+            except TypeError:
+                try:
+                    inputs = self.tokenizer.apply_chat_template(chat, tokenize=True, add_generation_prompt=True, return_tensors="pt")
+                except Exception:
+                    inputs = self.tokenizer(prompt, return_tensors="pt").input_ids
             all_inputs.append(inputs)
         
         # Pad to same length for batching

@@ -90,7 +90,7 @@ def load_natural_questions(sample_size: int = 1000) -> List[QASample]:
 def load_musique(sample_size: int = 1000) -> List[QASample]:
     print("Loading MuSiQue...")
     # 'tau/musique' or 'dguzh/MuSiQue' are standard paths
-    dataset = load_dataset("tau/musique", "answerable", split="validation", trust_remote_code=True)
+    dataset = load_dataset("bdsaglam/musique", "answerable", split="validation", trust_remote_code=True)
     if len(dataset) > sample_size:
         dataset = dataset.select(range(sample_size))
         
@@ -116,18 +116,40 @@ def load_musique(sample_size: int = 1000) -> List[QASample]:
 
 def load_2wiki(sample_size: int = 1000) -> List[QASample]:
     print("Loading 2WikiMultihopQA...")
-    dataset = load_dataset("Tevatron/2wiki", split="dev", trust_remote_code=True)
+    
+    import json
+    import os
+    import requests
+    
+    cache_path = os.path.join(os.path.dirname(__file__), "..", "..", "results", "2wiki_dev.json")
+    if not os.path.exists(cache_path):
+        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+        print("Downloading 2WikiMultihopQA dev set (direct JSON)...")
+        url = "https://huggingface.co/datasets/voidful/2WikiMultihopQA/resolve/main/dev.json"
+        
+        response = requests.get(url)
+        response.raise_for_status()
+        with open(cache_path, "wb") as f:
+            f.write(response.content)
+        
+    with open(cache_path, "r", encoding="utf-8") as f:
+        dataset = json.load(f)
+        
     if len(dataset) > sample_size:
-        dataset = dataset.select(range(sample_size))
+        dataset = dataset[:sample_size]
         
     samples = []
     for row in dataset:
         passages = []
         supp_titles = set([f[0] for f in row.get("supporting_facts", [])])
         
-        for ctx in row["context"]:
+        for ctx in row.get("context", []):
             title = ctx[0]
-            text = " ".join(ctx[1])
+            if isinstance(ctx[1], list):
+                text = " ".join([str(s) for s in ctx[1]])
+            else:
+                text = str(ctx[1])
+                
             passages.append(ContextPassage(
                 title=title,
                 text=text,

@@ -3,13 +3,16 @@ from typing import List
 from .schema import QASample
 
 class ContextModifier:
-    def __init__(self, samples: List[QASample], removal_ratio: float = 1.0):
+    def __init__(self, samples: List[QASample], removal_ratio: float = 1.0, seed: int = None):
         """
         removal_ratio: The explicit ratio of the selected questions that will have their supporting facts removed.
         If we select 1000 questions, and removal_ratio=1.0, all 1000 will be crippled.
         Usually we might want 0.5 to keep a control group. Here we assume the user already subsampled
         the target questions and wants to cripple all of them or a portion.
+        seed: Random seed for reproducibility. If provided, sets the random seed.
         """
+        if seed is not None:
+            random.seed(seed)
         self.samples = samples
         self.removal_ratio = removal_ratio
         
@@ -31,20 +34,10 @@ class ContextModifier:
                 supporting_passages = [p for p in new_sample.context if p.is_supporting]
                 distractor_passages = [p for p in new_sample.context if not p.is_supporting]
                 
-                # If there are multiple supporting facts (Multi-hop QA), remove only ONE of them randomly.
-                # This tests complex reasoning by providing only partial answering context.
-                if len(supporting_passages) > 1:
-                    idx_to_remove = random.randint(0, len(supporting_passages) - 1)
-                    new_sample.banned_passages.append(supporting_passages[idx_to_remove].text.strip())
-                    del supporting_passages[idx_to_remove]
-                    new_sample.context = supporting_passages + distractor_passages
-                    # Shuffle to prevent order bias
-                    random.shuffle(new_sample.context)
-                else:
-                    # Single-hop QA or only 1 supporting fact -> remove the entire supporting context.
-                    for p in supporting_passages:
-                        new_sample.banned_passages.append(p.text.strip())
-                    new_sample.context = distractor_passages
+                # Remove ALL supporting passages (both single-hop and multi-hop QA)
+                for p in supporting_passages:
+                    new_sample.banned_passages.append(p.text.strip())
+                new_sample.context = distractor_passages
                 
             modified_samples.append(new_sample)
             

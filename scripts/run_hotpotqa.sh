@@ -3,12 +3,12 @@ cd "$(dirname "$0")/.."
 
 # Configuration settings
 DATASET="hotpotqa"
-SAMPLE_SIZE=1000
+SAMPLE_SIZE=100
 REMOVAL_RATIO=0.2
 OUTPUT_DIR="results"
 
 # Evaluation Configuration
-USE_LLM_JUDGE="true"   # Set to "true" to enable LLM-as-a-judge
+USE_LLM_JUDGE="false"   # Set to "true" to enable LLM-as-a-judge
 JUDGE_MODEL="meta-llama/Llama-3.1-8B-Instruct"
 
 # Arrays mapping ENGINE:MODEL
@@ -17,6 +17,7 @@ MODELS=(
     # "anthropic:claude-3-5-sonnet-20241022"
     # "gemini:gemini-2.5-flash"
     # "deepseek:deepseek-chat"
+    "hf:Qwen/Qwen3-4B"
     "hf:Qwen/Qwen2.5-7B-Instruct"
     "hf:meta-llama/Llama-3.1-8B-Instruct"
     "hf:google/gemma-2-9b-it"

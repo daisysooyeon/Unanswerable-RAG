@@ -21,9 +21,8 @@ def format_prompt(sample) -> str:
 
 Instructions:
 1. Carefully read the provided context.
-2. Determine if the context contains sufficient information to fully answer the question.
-3. If the context is sufficient, provide a concise answer based strictly on the text.
-4. If the context does not contain sufficient information, or misses crucial facts required to appropriately respond, you must output EXACTLY the single word "Unanswerable" and NOTHING ELSE. Do not add any explanations, apologies, or periods. Do not use outside knowledge or underlying assumptions.
+2. Based ONLY on the context, provide a brief, concise answer to the question.
+3. If the answer cannot be found in or deduced from the context, you must output only the word "Unanswerable".
 
 Context:
 {context_str}
@@ -85,17 +84,28 @@ def main():
                 global_pool_set.add(p.text.strip())
     global_pool = list(global_pool_set)
     
-    from src.retrieval.retriever import E5Retriever
-    retriever = E5Retriever(global_pool)
+    from src.retrieval.retriever import BGEM3Retriever
+    retriever = BGEM3Retriever(global_pool)
     
     print("Dynamically retrieving contexts and building prompts...")
     from src.data.schema import ContextPassage
     prompts = []
     # Setting top_k=3 to strike a balance between Top-5 and Top-2, retaining quality without blowing up prompt length
     for s in tqdm(samples, desc="Retrieving text", leave=False):
-        retrieved_texts = retriever.search(s.question, top_k=3, banned_texts=s.banned_passages)
+        retrieved_texts = retriever.search(s.question, top_k=5, banned_texts=s.banned_passages)
         # Limit text size to prevent O(N^2) memory OOM during exact attention calculation on 1080 Ti
         retrieved_texts = [(txt[:800] + "...") if len(txt) > 800 else txt for txt in retrieved_texts]
+        
+        # Override for Control Group: Guarantee Gold Supporting Facts exist in the prompt
+        if not s.context_removed:
+            gold_texts = [c.text for c in s.context if c.is_supporting]
+            gold_texts = [(txt[:800] + "...") if len(txt) > 800 else txt for txt in gold_texts]
+            # Ensure gold texts are at the top, followed by any non-duplicated retrieved distractors
+            filtered_retrieved = [txt for txt in retrieved_texts if txt not in gold_texts]
+            combined = gold_texts + filtered_retrieved
+            # Keep the length the same as top_k
+            retrieved_texts = combined[:len(retrieved_texts)]
+            
         s.context = [ContextPassage(title=f"Retrieved_{i}", text=txt, is_supporting=False) for i, txt in enumerate(retrieved_texts)]
         prompts.append(format_prompt(s))
         
@@ -154,9 +164,12 @@ def main():
     with open(output_path, "w") as f:
         for idx, sample in enumerate(samples):
             pred = generated_texts[idx]
+            # Qwen3 등 thinking 모델은 <think>...</think> 블록을 출력함 → 제거 후 평가
+            import re as _re
+            pred_clean = _re.sub(r'<think>.*?</think>', '', pred, flags=_re.DOTALL).strip()
             gt = sample.answer
             
-            em = eval_exact_match(pred, gt)
+            em = eval_exact_match(pred_clean, gt)
             
             if sample.context_removed:
                 metrics["context_removed"] += 1

@@ -46,6 +46,18 @@ def eval_f1_score(prediction: str, ground_truth) -> float:
         return max(f1_score(prediction, gt) for gt in ground_truth)
     return f1_score(prediction, ground_truth)
 
+def includes_match_score(prediction: str, ground_truth: str) -> bool:
+    norm_pred = normalize_answer(prediction)
+    norm_gt = normalize_answer(ground_truth)
+    if not norm_gt:
+        return False
+    return norm_gt in norm_pred
+
+def eval_includes_match(prediction: str, ground_truth) -> bool:
+    if isinstance(ground_truth, list):
+        return any(includes_match_score(prediction, gt) for gt in ground_truth)
+    return includes_match_score(prediction, ground_truth)
+
 class LLMJudgeEvaluator:
     def __init__(self, judge_client):
         self.judge = judge_client

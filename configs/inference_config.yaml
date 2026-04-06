@@ -1,3 +1,6 @@
+# Random Seed Configuration
+seed: 42
+
 # vLLM Configuration
 hf:
   max_tokens: 256

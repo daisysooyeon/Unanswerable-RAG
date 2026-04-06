@@ -2,8 +2,8 @@ import torch
 from sentence_transformers import SentenceTransformer, util
 from typing import List
 
-class E5Retriever:
-    def __init__(self, passages: List[str], model_name: str = "intfloat/multilingual-e5-small"):
+class BGEM3Retriever:
+    def __init__(self, passages: List[str], model_name: str = "BAAI/bge-m3"):
         # Auto-detect least used GPU
         device = "cpu"
         if torch.cuda.is_available():
@@ -24,10 +24,8 @@ class E5Retriever:
         self.passages = passages
         
         print(f"Embedding {len(passages)} passages into global pool...")
-        # E5 models require "passage: " prefix for indexing documents
-        prefixed_passages = [f"passage: {p}" for p in passages]
-        # Calculate embeddings
-        self.corpus_embeddings = self.model.encode(prefixed_passages, convert_to_tensor=True, show_progress_bar=True)
+        # BGE-M3 does not require prefix for passages
+        self.corpus_embeddings = self.model.encode(passages, convert_to_tensor=True, show_progress_bar=True)
 
     def search(self, query: str, top_k: int = 3, banned_texts: List[str] = None) -> List[str]:
         if not self.passages:
@@ -35,9 +33,8 @@ class E5Retriever:
             
         banned_texts = banned_texts or []
             
-        # E5 requires "query: " prefix for questions
-        q = f"query: {query}"
-        query_embedding = self.model.encode(q, convert_to_tensor=True)
+        # BGE-M3 does not require "query: " prefix
+        query_embedding = self.model.encode(query, convert_to_tensor=True)
         
         # Compute cosine similarity between query and all stored passages
         cos_scores = util.cos_sim(query_embedding, self.corpus_embeddings)[0]
